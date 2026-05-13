@@ -691,6 +691,146 @@
   font-family: 'IBM Plex Mono', monospace;
 }
 
+/* ── Section Block ── */
+.sectionBlock {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 1.1rem 1.25rem;
+  margin-bottom: 14px;
+}
+
+.sectionLabel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text2);
+  margin-bottom: 12px;
+  line-height: 1.4;
+}
+
+/* ── Inline col picker (lives below each upload card) ── */
+.inlineColPicker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.inlineColLabel {
+  font-size: 11.5px;
+  color: var(--text2);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.inlineColPicker .colSelect {
+  flex: 1;
+}
+
+/* ── Comp sheet list ── */
+.compSheetList {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+
+.compSheetRow {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 0.9rem 1rem;
+  background: var(--bg);
+  transition: border-color 0.15s;
+}
+
+.compSheetRow:hover {
+  border-color: var(--border2);
+}
+
+.compSheetHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.compSheetNum {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--gold);
+  font-family: 'IBM Plex Mono', monospace;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.removeSheetBtn {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-family: inherit;
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text3);
+  cursor: pointer;
+  transition: all 0.13s;
+}
+
+.removeSheetBtn:hover {
+  border-color: rgba(192,57,43,0.3);
+  color: var(--red);
+  background: var(--red-dim);
+}
+
+/* ── Add sheet button ── */
+.addSheetBtn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  font-family: inherit;
+  background: var(--bg);
+  border: 1.5px dashed var(--border2);
+  border-radius: var(--radius-lg);
+  color: var(--text2);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.addSheetBtn:hover {
+  border-color: var(--gold-border);
+  color: var(--gold);
+  background: var(--gold-dim);
+}
+
+/* ── Merge preview banner ── */
+.mergePreview {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  background: var(--gold-dim);
+  border: 1px solid var(--gold-border);
+  border-radius: var(--radius);
+  font-size: 12px;
+  color: var(--gold);
+  font-family: 'IBM Plex Mono', monospace;
+  margin-bottom: 14px;
+}
+
+/* ── Stat dup value ── */
+.statValDup {
+  color: var(--text3) !important;
+}
+
 /* ── Responsive ── */
 @media (max-width: 600px) {
   .uploadGrid { grid-template-columns: 1fr; }

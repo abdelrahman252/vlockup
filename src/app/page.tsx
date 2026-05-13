@@ -6,7 +6,16 @@ import styles from './page.module.css';
 
 interface RowData { [key: string]: string; }
 interface FileState { name: string; size: string; rows: RowData[]; headers: string[]; }
-interface Results { countA: number; countB: number; missing: RowData[]; headers: string[]; keyA: string; keyB: string; country: string; }
+interface CompSheet { id: string; file: FileState | null; col: string; }
+interface Results {
+  countRef: number;
+  countCombined: number;
+  countDupsRemoved: number;
+  missing: RowData[];
+  headers: string[];
+  keyRef: string;
+  country: string;
+}
 
 // ── i18n ────────────────────────────────────────────────────────────────────
 type Lang = 'en' | 'ar';
@@ -14,19 +23,19 @@ type Lang = 'en' | 'ar';
 const T = {
   en: {
     title: 'Order Lookup',
-    subtitle: "Find what's in Sheet B but missing from Sheet A — phone-smart matching, no duplicates.",
-    step1: 'Upload Sheet A', step2: 'Upload Sheet B', step3: 'Pick country & columns', step4: 'Download results',
+    subtitle: "Combine multiple sheets into one, deduplicate, then find what's missing from your reference.",
+    step1: 'Upload Reference', step2: 'Add comparison sheets', step3: 'Pick columns', step4: 'Download results',
     countryHeader: 'Phone country — strips country code & leading zero before matching',
     noNorm: 'No normalization',
     stripping: 'Stripping',
     andLeading: 'and leading',
     comparingLast: 'comparing last',
     digits: 'digits',
-    sheetALabel: 'System — your reference',
-    sheetBLabel: 'SAP — the larger list',
-    sheetA: 'Sheet A', sheetB: 'Sheet B',
-    phoneCol: 'phone column',
-    colHeader: 'Phone column — pick the column in each sheet that contains the phone number',
+    refLabel: 'Reference Sheet — the source of truth',
+    compLabel: 'Comparison Sheets — combined & deduplicated',
+    refSheet: 'REF',
+    phoneCol: 'key column',
+    colHeader: 'Key column — pick the column to match on in each sheet',
     uploadFirst: (s: string) => `Upload ${s} first`,
     comparing: 'Comparing',
     with: 'with',
@@ -35,36 +44,41 @@ const T = {
     formats: '.xlsx · .xls · .csv',
     runBtn: 'Run comparison',
     comparing2: 'Comparing…',
-    sheetARows: 'Sheet A rows', sheetBRows: 'Sheet B rows', missingUnique: 'Missing & unique',
+    refRows: 'Reference rows',
+    combinedRows: 'Combined rows',
+    dupsRemoved: 'Duplicates removed',
+    missingUnique: 'Missing & unique',
     phonesNormalized: 'Phones normalized for',
     stripped: '— stripped',
     andLeading2: '& leading',
     noMissing: 'No missing orders',
     missingOrders: 'Missing orders',
-    allIn: 'All orders in Sheet B are already in Sheet A.',
+    allIn: 'All orders in the combined sheet are already in the Reference.',
     compared: 'Compared',
-    sheetBVs: '(Sheet B) vs',
-    sheetAClose: '(Sheet A)',
     showing: 'Showing',
     of: 'of',
     downloadHint: 'rows — download for the full list',
     downloadExcel: 'Download Excel',
+    addSheet: '+ Add comparison sheet',
+    removeSheet: 'Remove',
+    sheet: 'Sheet',
+    sheetNum: (n: number) => `Sheet ${n}`,
   },
   ar: {
     title: 'مطابقة الطلبات',
-    subtitle: 'اعثر على ما في الملف B وغير موجود في الملف A — مطابقة ذكية للأرقام، بدون تكرار.',
-    step1: 'رفع الملف A', step2: 'رفع الملف B', step3: 'اختر الدولة والأعمدة', step4: 'تحميل النتائج',
+    subtitle: 'ادمج عدة ملفات في واحد، احذف التكرار، ثم اعثر على ما هو مفقود من المرجع.',
+    step1: 'رفع المرجع', step2: 'أضف ملفات المقارنة', step3: 'اختر الأعمدة', step4: 'تحميل النتائج',
     countryHeader: 'دولة الأرقام — سيتم حذف مفتاح الدولة والصفر الأول قبل المطابقة',
     noNorm: 'بدون تطبيع',
     stripping: 'حذف',
     andLeading: 'والصفر الأول',
     comparingLast: 'مقارنة آخر',
     digits: 'أرقام',
-    sheetALabel: 'النظام — المرجع الأساسي',
-    sheetBLabel: 'SAP — القائمة الأكبر',
-    sheetA: 'الملف A', sheetB: 'الملف B',
-    phoneCol: 'عمود الجوال',
-    colHeader: 'عمود الجوال — اختر العمود الذي يحتوي على رقم الهاتف في كل ملف',
+    refLabel: 'الملف المرجعي — المصدر الأساسي',
+    compLabel: 'ملفات المقارنة — مدمجة وغير مكررة',
+    refSheet: 'مرجع',
+    phoneCol: 'عمود المفتاح',
+    colHeader: 'عمود المفتاح — اختر العمود الذي يُستخدم للمطابقة',
     uploadFirst: (s: string) => `ارفع ${s} أولاً`,
     comparing: 'مقارنة',
     with: 'مع',
@@ -73,20 +87,25 @@ const T = {
     formats: '.xlsx · .xls · .csv',
     runBtn: 'تشغيل المقارنة',
     comparing2: 'جارٍ المقارنة…',
-    sheetARows: 'صفوف الملف A', sheetBRows: 'صفوف الملف B', missingUnique: 'مفقودة وفريدة',
+    refRows: 'صفوف المرجع',
+    combinedRows: 'صفوف مدمجة',
+    dupsRemoved: 'تكرارات محذوفة',
+    missingUnique: 'مفقودة وفريدة',
     phonesNormalized: 'الأرقام مُطبَّعة لـ',
     stripped: '— تم حذف',
     andLeading2: 'والصفر الأول',
     noMissing: 'لا توجد طلبات مفقودة',
     missingOrders: 'الطلبات المفقودة',
-    allIn: 'جميع طلبات الملف B موجودة في الملف A.',
+    allIn: 'جميع طلبات الملفات المدمجة موجودة في المرجع.',
     compared: 'تمت مقارنة',
-    sheetBVs: '(الملف B) مقابل',
-    sheetAClose: '(الملف A)',
     showing: 'عرض',
     of: 'من أصل',
     downloadHint: 'سطر — حمّل الملف للحصول على القائمة الكاملة',
     downloadExcel: 'تحميل Excel',
+    addSheet: '+ إضافة ملف مقارنة',
+    removeSheet: 'حذف',
+    sheet: 'ملف',
+    sheetNum: (n: number) => `ملف ${n}`,
   }
 };
 
@@ -143,6 +162,9 @@ function parseFile(file: File): Promise<{ rows: RowData[]; headers: string[] }> 
   });
 }
 
+let _idCounter = 0;
+function newId() { return `cs_${++_idCounter}`; }
+
 // ── Language Toggle ──────────────────────────────────────────────────────────
 function LangToggle({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }) {
   return (
@@ -188,8 +210,8 @@ function CountryPicker({ value, onChange, lang, t }: { value: string; onChange: 
 }
 
 // ── Upload Zone ──────────────────────────────────────────────────────────────
-function UploadZone({ label, badge, variant, file, onFile, onRemove, t }: {
-  label: string; badge: string; variant: 'a' | 'b';
+function UploadZone({ variant, file, onFile, onRemove, t }: {
+  variant: 'ref' | 'comp';
   file: FileState | null; onFile: (f: File) => void; onRemove: () => void;
   t: typeof T['en'];
 }) {
@@ -201,16 +223,12 @@ function UploadZone({ label, badge, variant, file, onFile, onRemove, t }: {
   }, [onFile]);
 
   return (
-    <div className={`${styles.uploadCard} ${file ? styles.hasFile : ''} ${dragging ? styles.dragging : ''} ${variant === 'a' ? styles.uploadCardA : styles.uploadCardB}`}>
-      <div className={styles.cardLabel}>
-        <span className={`${styles.badge} ${variant === 'a' ? styles.badgeA : styles.badgeB}`}>{badge}</span>
-        {label}
-      </div>
+    <div className={`${styles.uploadCard} ${file ? styles.hasFile : ''} ${dragging ? styles.dragging : ''} ${variant === 'ref' ? styles.uploadCardA : styles.uploadCardB}`}>
       <input ref={inputRef} type="file" accept=".xlsx,.xls,.csv" style={{ display: 'none' }}
         onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); }} />
       {file ? (
         <div className={styles.filePreview}>
-          <div className={`${styles.fileIcon} ${variant === 'a' ? styles.fileIconA : styles.fileIconB}`}>
+          <div className={`${styles.fileIcon} ${variant === 'ref' ? styles.fileIconA : styles.fileIconB}`}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
               <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
               <polyline points="14 2 14 8 20 8"/>
@@ -246,10 +264,9 @@ function UploadZone({ label, badge, variant, file, onFile, onRemove, t }: {
 // ── Main Page ────────────────────────────────────────────────────────────────
 export default function Home() {
   const [lang, setLang] = useState<Lang>('en');
-  const [fileA, setFileA] = useState<FileState | null>(null);
-  const [fileB, setFileB] = useState<FileState | null>(null);
-  const [colA, setColA] = useState('');
-  const [colB, setColB] = useState('');
+  const [fileRef, setFileRef] = useState<FileState | null>(null);
+  const [colRef, setColRef] = useState('');
+  const [compSheets, setCompSheets] = useState<CompSheet[]>([{ id: newId(), file: null, col: '' }]);
   const [countryCode, setCountryCode] = useState('SA');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -259,50 +276,109 @@ export default function Home() {
   const dir = lang === 'ar' ? 'rtl' : 'ltr';
   const selectedCountry = COUNTRIES.find(c => c.code === countryCode) ?? null;
 
-  async function handleFile(file: File, id: 'a' | 'b') {
+  const phoneHints = ['phone', 'mobile', 'tel', 'جوال', 'هاتف', 'موبايل', 'رقم'];
+  const autoCol = (hdrs: string[]) =>
+    hdrs.find(h => phoneHints.some(p => h.toLowerCase().includes(p))) || hdrs[0] || '';
+
+  async function handleRefFile(file: File) {
     setError(''); setResults(null);
     try {
       const { rows, headers } = await parseFile(file);
-      const state: FileState = { name: file.name, size: formatSize(file.size), rows, headers };
-      const phoneHints = ['phone', 'mobile', 'tel', 'جوال', 'هاتف', 'موبايل', 'رقم'];
-      const autoPhone = (hdrs: string[]) =>
-        hdrs.find(h => phoneHints.some(p => h.toLowerCase().includes(p))) || hdrs[0] || '';
-      if (id === 'a') {
-        setFileA(state);
-        const first = autoPhone(headers);
-        setColA(first);
-        if (fileB) {
-          const match = fileB.headers.find(h => h.toLowerCase() === first.toLowerCase());
-          setColB(match || autoPhone(fileB.headers));
-        }
-      } else {
-        setFileB(state);
-        const first = autoPhone(headers);
-        setColB(first);
-        if (fileA) {
-          const match = headers.find(h => h.toLowerCase() === colA.toLowerCase());
-          if (match) setColB(match);
-        }
-      }
+      setFileRef({ name: file.name, size: formatSize(file.size), rows, headers });
+      setColRef(autoCol(headers));
     } catch (e: unknown) { setError(e instanceof Error ? e.message : 'Could not read file.'); }
   }
 
+  async function handleCompFile(id: string, file: File) {
+    setError(''); setResults(null);
+    try {
+      const { rows, headers } = await parseFile(file);
+      const fs: FileState = { name: file.name, size: formatSize(file.size), rows, headers };
+      setCompSheets(prev => prev.map(s => s.id === id ? { ...s, file: fs, col: autoCol(headers) } : s));
+    } catch (e: unknown) { setError(e instanceof Error ? e.message : 'Could not read file.'); }
+  }
+
+  function removeCompFile(id: string) {
+    setResults(null);
+    setCompSheets(prev => prev.map(s => s.id === id ? { ...s, file: null, col: '' } : s));
+  }
+
+  function addCompSheet() {
+    setCompSheets(prev => [...prev, { id: newId(), file: null, col: '' }]);
+  }
+
+  function removeCompSheet(id: string) {
+    setResults(null);
+    setCompSheets(prev => {
+      const next = prev.filter(s => s.id !== id);
+      return next.length === 0 ? [{ id: newId(), file: null, col: '' }] : next;
+    });
+  }
+
+  function setCompCol(id: string, col: string) {
+    setCompSheets(prev => prev.map(s => s.id === id ? { ...s, col } : s));
+  }
+
   function runComparison() {
-    if (!fileA || !fileB || !colA || !colB) return;
-    if (!fileA.headers.includes(colA)) { setError(`"${colA}" not found in Sheet A.`); return; }
-    if (!fileB.headers.includes(colB)) { setError(`"${colB}" not found in Sheet B.`); return; }
+    if (!fileRef || !colRef) return;
+    const activeSheets = compSheets.filter(s => s.file && s.col);
+    if (activeSheets.length === 0) { setError('Upload at least one comparison sheet with a key column selected.'); return; }
+
     setLoading(true); setError(''); setResults(null);
     setTimeout(() => {
       try {
-        const setA = new Set(fileA.rows.map(r => normalizePhone(String(r[colA] || ''), selectedCountry)).filter(Boolean));
-        const seen = new Set<string>();
-        const missing: RowData[] = [];
-        for (const row of fileB.rows) {
-          const norm = normalizePhone(String(row[colB] || ''), selectedCountry);
-          if (!norm) continue;
-          if (!setA.has(norm) && !seen.has(norm)) { seen.add(norm); missing.push(row); }
+        // Build reference set
+        const refSet = new Set(
+          fileRef.rows.map(r => normalizePhone(String(r[colRef] || ''), selectedCountry)).filter(Boolean)
+        );
+
+        // Merge all comp sheets — deduplicate by normalized key across all sheets
+        const seenKeys = new Set<string>();
+        const combinedRows: RowData[] = [];
+        let totalRawRows = 0;
+        // Use headers from first sheet with a file for output
+        const outputHeaders = activeSheets[0].file!.headers;
+
+        for (const sheet of activeSheets) {
+          totalRawRows += sheet.file!.rows.length;
+          for (const row of sheet.file!.rows) {
+            const norm = normalizePhone(String(row[sheet.col] || ''), selectedCountry);
+            if (!norm || seenKeys.has(norm)) continue;
+            seenKeys.add(norm);
+            combinedRows.push(row);
+          }
         }
-        setResults({ countA: fileA.rows.length, countB: fileB.rows.length, missing, headers: fileB.headers, keyA: colA, keyB: colB, country: countryCode });
+
+        const dupsRemoved = totalRawRows - combinedRows.length;
+
+        // Find what's in combined but missing from ref
+        // For each combined row, use the key col from whichever sheet it came from
+        // Since rows were tagged by sheet, we re-derive by looking up the key
+        // We use the first sheet's col as the canonical key col for the combined set
+        // (all sheets were deduped into seenKeys via their own col, so we look up the value directly)
+        const firstCol = activeSheets[0].col;
+        const missing: RowData[] = [];
+        for (const row of combinedRows) {
+          // Try the first col; if empty, try all active cols to find the key value
+          let norm = normalizePhone(String(row[firstCol] || ''), selectedCountry);
+          if (!norm) {
+            for (const sheet of activeSheets) {
+              const v = normalizePhone(String(row[sheet.col] || ''), selectedCountry);
+              if (v) { norm = v; break; }
+            }
+          }
+          if (norm && !refSet.has(norm)) missing.push(row);
+        }
+
+        setResults({
+          countRef: fileRef.rows.length,
+          countCombined: combinedRows.length,
+          countDupsRemoved: dupsRemoved,
+          missing,
+          headers: outputHeaders,
+          keyRef: colRef,
+          country: countryCode,
+        });
       } catch (e: unknown) { setError(e instanceof Error ? e.message : 'Comparison failed.'); }
       finally { setLoading(false); }
     }, 50);
@@ -317,10 +393,12 @@ export default function Home() {
     XLSX.writeFile(wb, `missing_orders_${new Date().toISOString().slice(0, 10)}.xlsx`);
   }
 
-  const canRun = !!fileA && !!fileB && !!colA && !!colB && !loading;
+  const activeCompSheets = compSheets.filter(s => s.file && s.col);
+  const canRun = !!fileRef && !!colRef && activeCompSheets.length > 0 && !loading;
   const previewCols = results?.headers.slice(0, 5) ?? [];
   const previewRows = results?.missing.slice(0, 100) ?? [];
   const resultCountry = results ? COUNTRIES.find(c => c.code === results.country) : null;
+  const totalCompRaw = activeCompSheets.reduce((s, sh) => s + sh.file!.rows.length, 0);
 
   return (
     <main className={styles.main} dir={dir}>
@@ -354,55 +432,82 @@ export default function Home() {
         {/* Country Picker */}
         <CountryPicker value={countryCode} onChange={(code) => { setCountryCode(code); setResults(null); }} lang={lang} t={t} />
 
-        {/* Upload */}
-        <div className={styles.uploadGrid}>
-          <UploadZone label={t.sheetALabel} badge={t.sheetA} variant="a" file={fileA}
-            onFile={(f) => handleFile(f, 'a')} onRemove={() => { setFileA(null); setColA(''); setResults(null); }} t={t} />
-          <UploadZone label={t.sheetBLabel} badge={t.sheetB} variant="b" file={fileB}
-            onFile={(f) => handleFile(f, 'b')} onRemove={() => { setFileB(null); setColB(''); setResults(null); }} t={t} />
+        {/* ── Reference Sheet ── */}
+        <div className={styles.sectionBlock}>
+          <div className={styles.sectionLabel}>
+            <span className={`${styles.badge} ${styles.badgeA}`}>{t.refSheet}</span>
+            {t.refLabel}
+          </div>
+          <UploadZone
+            variant="ref" file={fileRef}
+            onFile={handleRefFile}
+            onRemove={() => { setFileRef(null); setColRef(''); setResults(null); }}
+            t={t}
+          />
+          {fileRef && (
+            <div className={styles.inlineColPicker}>
+              <span className={styles.inlineColLabel}>{t.phoneCol}</span>
+              <select className={styles.colSelect} value={colRef} onChange={(e) => { setColRef(e.target.value); setResults(null); }}>
+                {fileRef.headers.map(h => <option key={h} value={h}>{h}</option>)}
+              </select>
+            </div>
+          )}
         </div>
 
-        {/* Column Picker */}
-        {(fileA || fileB) && (
-          <div className={styles.colConfig}>
-            <div className={styles.colConfigHeader}>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ opacity: 0.5 }}>
-                <line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/>
-                <line x1="6" y1="20" x2="6" y2="14"/>
-              </svg>
-              {t.colHeader}
-            </div>
-            <div className={styles.colPickerRow}>
-              <div className={styles.colPickerGroup}>
-                <div className={styles.colPickerLabel}>
-                  <span className={`${styles.badge} ${styles.badgeA}`}>{t.sheetA}</span>
-                  {t.phoneCol}
+        {/* ── Comparison Sheets ── */}
+        <div className={styles.sectionBlock}>
+          <div className={styles.sectionLabel}>
+            <span className={`${styles.badge} ${styles.badgeB}`}>{compSheets.length}</span>
+            {t.compLabel}
+          </div>
+
+          <div className={styles.compSheetList}>
+            {compSheets.map((sheet, idx) => (
+              <div key={sheet.id} className={styles.compSheetRow}>
+                <div className={styles.compSheetHeader}>
+                  <span className={styles.compSheetNum}>{t.sheetNum(idx + 1)}</span>
+                  {compSheets.length > 1 && (
+                    <button className={styles.removeSheetBtn} onClick={() => removeCompSheet(sheet.id)}>
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                      </svg>
+                      {t.removeSheet}
+                    </button>
+                  )}
                 </div>
-                {fileA ? (
-                  <select className={styles.colSelect} value={colA} onChange={(e) => setColA(e.target.value)}>
-                    {fileA.headers.map(h => <option key={h} value={h}>{h}</option>)}
-                  </select>
-                ) : <div className={styles.colPlaceholder}>{t.uploadFirst(t.sheetA)}</div>}
+                <UploadZone
+                  variant="comp" file={sheet.file}
+                  onFile={(f) => handleCompFile(sheet.id, f)}
+                  onRemove={() => removeCompFile(sheet.id)}
+                  t={t}
+                />
+                {sheet.file && (
+                  <div className={styles.inlineColPicker}>
+                    <span className={styles.inlineColLabel}>{t.phoneCol}</span>
+                    <select className={styles.colSelect} value={sheet.col} onChange={(e) => { setCompCol(sheet.id, e.target.value); setResults(null); }}>
+                      {sheet.file.headers.map(h => <option key={h} value={h}>{h}</option>)}
+                    </select>
+                  </div>
+                )}
               </div>
-              <div className={styles.colEqSign}>=</div>
-              <div className={styles.colPickerGroup}>
-                <div className={styles.colPickerLabel}>
-                  <span className={`${styles.badge} ${styles.badgeB}`}>{t.sheetB}</span>
-                  {t.phoneCol}
-                </div>
-                {fileB ? (
-                  <select className={styles.colSelect} value={colB} onChange={(e) => setColB(e.target.value)}>
-                    {fileB.headers.map(h => <option key={h} value={h}>{h}</option>)}
-                  </select>
-                ) : <div className={styles.colPlaceholder}>{t.uploadFirst(t.sheetB)}</div>}
-              </div>
-            </div>
-            {fileA && fileB && colA && colB && (
-              <div className={styles.colPreview}>
-                {t.comparing} <code>{colA}</code> ({t.sheetA}) {t.with} <code>{colB}</code> ({t.sheetB})
-                {selectedCountry && <> — {t.normalizedFor} {selectedCountry.flag} {lang === 'ar' ? selectedCountry.nameAr : selectedCountry.nameEn}</>}
-              </div>
-            )}
+            ))}
+          </div>
+
+          <button className={styles.addSheetBtn} onClick={addCompSheet}>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+              <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+            </svg>
+            {t.addSheet}
+          </button>
+        </div>
+
+        {/* Merge preview — only show when 2+ sheets are loaded */}
+        {activeCompSheets.length > 1 && (
+          <div className={styles.mergePreview}>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <polyline points="20 6 9 17 4 12"/>
+            </svg>
+            {activeCompSheets.length} sheets · {totalCompRaw.toLocaleString()} total rows → will be merged & deduplicated before comparison
           </div>
         )}
 
@@ -420,13 +525,19 @@ export default function Home() {
           <div className={styles.results}>
             <div className={styles.statsRow}>
               <div className={styles.statCard}>
-                <div className={styles.statVal}>{results.countA.toLocaleString()}</div>
-                <div className={styles.statLabel}>{t.sheetARows}</div>
+                <div className={styles.statVal}>{results.countRef.toLocaleString()}</div>
+                <div className={styles.statLabel}>{t.refRows}</div>
               </div>
               <div className={styles.statCard}>
-                <div className={styles.statVal}>{results.countB.toLocaleString()}</div>
-                <div className={styles.statLabel}>{t.sheetBRows}</div>
+                <div className={styles.statVal}>{results.countCombined.toLocaleString()}</div>
+                <div className={styles.statLabel}>{t.combinedRows}</div>
               </div>
+              {results.countDupsRemoved > 0 && (
+                <div className={styles.statCard}>
+                  <div className={`${styles.statVal} ${styles.statValDup}`}>{results.countDupsRemoved.toLocaleString()}</div>
+                  <div className={styles.statLabel}>{t.dupsRemoved}</div>
+                </div>
+              )}
               <div className={`${styles.statCard} ${results.missing.length === 0 ? styles.statZero : styles.statHighlight}`}>
                 <div className={styles.statVal}>{results.missing.length.toLocaleString()}</div>
                 <div className={styles.statLabel}>{t.missingUnique}</div>
@@ -468,7 +579,6 @@ export default function Home() {
                     <polyline points="20 6 9 17 4 12"/>
                   </svg>
                   <p>{t.allIn}</p>
-                  <small>{t.compared} <strong>{results.keyB}</strong> {t.sheetBVs} <strong>{results.keyA}</strong> {t.sheetAClose}</small>
                 </div>
               ) : (
                 <div className={styles.tableWrap}>
